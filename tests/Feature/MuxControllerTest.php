@@ -1,11 +1,6 @@
 <?php
 
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-
-beforeEach(function () {
-    Cache::forget('mux.live_stream');
-});
 
 it('renders the livestream home page', function () {
     $response = $this->get(route('home'));
@@ -37,15 +32,12 @@ it('creates a mux live stream and stores its credentials', function () {
 
     $response->assertRedirect(route('home'));
     $response->assertSessionHas('status');
-
-    expect(Cache::get('mux.live_stream'))->toMatchArray([
-        'id' => 'live-stream-id',
-        'latency_mode' => 'low',
-        'playback_id' => 'playback-id-123',
-        'status' => 'idle',
-        'stream_key' => 'stream-key-123',
-        'stream_url' => 'rtmp://global-live.mux.com:5222/app',
-    ]);
+    $response->assertSessionHas('mux.live_stream.id', 'live-stream-id');
+    $response->assertSessionHas('mux.live_stream.latency_mode', 'low');
+    $response->assertSessionHas('mux.live_stream.playback_id', 'playback-id-123');
+    $response->assertSessionHas('mux.live_stream.status', 'idle');
+    $response->assertSessionHas('mux.live_stream.stream_key', 'stream-key-123');
+    $response->assertSessionHas('mux.live_stream.stream_url', 'rtmp://global-live.mux.com:5222/app');
 
     Http::assertSentCount(1);
     Http::assertSent(function ($request) {
@@ -69,7 +61,6 @@ it('shows an error when mux credentials are missing', function () {
 
     $response->assertRedirect(route('home'));
     $response->assertSessionHas('error');
-    expect(Cache::get('mux.live_stream'))->toBeNull();
     Http::assertNothingSent();
 });
 
@@ -77,25 +68,27 @@ it('terminates the current live stream and clears cached credentials', function 
     config()->set('services.mux.token_id', 'token-id');
     config()->set('services.mux.token_secret', 'token-secret');
 
-    Cache::forever('mux.live_stream', [
-        'id' => 'live-stream-id',
-        'playback_id' => 'playback-id-123',
-        'stream_key' => 'stream-key-123',
-        'stream_url' => 'rtmp://global-live.mux.com:5222/app',
-        'status' => 'active',
-    ]);
-
     Http::fake([
         'https://api.mux.com/video/v1/live-streams/live-stream-id/disable' => Http::response([
             'data' => [],
         ]),
     ]);
 
-    $response = $this->post(route('mux.live-streams.stop'));
+    $response = $this
+        ->withSession([
+            'mux.live_stream' => [
+                'id' => 'live-stream-id',
+                'playback_id' => 'playback-id-123',
+                'stream_key' => 'stream-key-123',
+                'stream_url' => 'rtmp://global-live.mux.com:5222/app',
+                'status' => 'active',
+            ],
+        ])
+        ->post(route('mux.live-streams.stop'));
 
     $response->assertRedirect(route('home'));
     $response->assertSessionHas('status');
-    expect(Cache::get('mux.live_stream'))->toBeNull();
+    $response->assertSessionMissing('mux.live_stream');
 
     Http::assertSentCount(1);
 });

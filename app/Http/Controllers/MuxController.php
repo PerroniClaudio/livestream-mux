@@ -4,18 +4,15 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\View\View;
 
 class MuxController extends Controller
 {
-    private const string LIVE_STREAM_CACHE_KEY = 'mux.live_stream';
-
     public function index(): View
     {
         /** @var array{id?: string, playback_id?: string, status?: string, stream_key?: string, stream_url?: string, created_at?: string}|null $liveStream */
-        $liveStream = Cache::get(self::LIVE_STREAM_CACHE_KEY);
+        $liveStream = session('mux.live_stream');
 
         return view('welcome', [
             'liveStream' => $liveStream,
@@ -70,7 +67,7 @@ class MuxController extends Controller
                 'stream_url' => (string) config('services.mux.ingest_url'),
             ];
 
-            Cache::forever(self::LIVE_STREAM_CACHE_KEY, $liveStream);
+            $request->session()->put('mux.live_stream', $liveStream);
 
             return to_route('home')->with('status', 'Live stream creata. Usa le credenziali qui sotto per collegare il software di broadcasting.');
         } catch (\Throwable $throwable) {
@@ -86,7 +83,7 @@ class MuxController extends Controller
         $tokenSecret = config('services.mux.token_secret');
 
         /** @var array{id?: string}|null $liveStream */
-        $liveStream = Cache::get(self::LIVE_STREAM_CACHE_KEY);
+        $liveStream = $request->session()->get('mux.live_stream');
         $liveStreamId = $liveStream['id'] ?? null;
 
         if (! is_string($tokenId) || ! is_string($tokenSecret) || $tokenId === '' || $tokenSecret === '') {
@@ -105,7 +102,7 @@ class MuxController extends Controller
                 ->put("/video/v1/live-streams/{$liveStreamId}/disable")
                 ->throw();
 
-            Cache::forget(self::LIVE_STREAM_CACHE_KEY);
+            $request->session()->forget('mux.live_stream');
 
             return to_route('home')->with('status', 'Diretta terminata. Per ripartire, crea una nuova live stream.');
         } catch (\Throwable $throwable) {
