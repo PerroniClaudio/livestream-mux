@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    'mux' => [
+        'token_id' => env('MUX_TOKEN_ID'),
+        'token_secret' => env('MUX_TOKEN_SECRET'),
+        'playback_id' => env('MUX_PLAYBACK_ID'),
+        'ingest_url' => env('MUX_INGEST_URL', 'rtmp://global-live.mux.com:5222/app'),
+        'latency_mode' => env('MUX_LATENCY_MODE', 'low'),
+    ],
+
 ];
