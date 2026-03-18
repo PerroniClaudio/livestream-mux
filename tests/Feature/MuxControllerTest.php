@@ -9,6 +9,33 @@ it('renders the livestream home page', function () {
     $response->assertSee('Avvia live');
 });
 
+it('shows the public playback url copy action when a live stream exists', function () {
+    $response = $this
+        ->withSession([
+            'mux.live_stream' => [
+                'id' => 'live-stream-id',
+                'playback_id' => 'abc123PLAYBACK',
+                'stream_key' => 'stream-key-123',
+                'stream_url' => 'rtmp://global-live.mux.com:5222/app',
+                'status' => 'active',
+            ],
+        ])
+        ->get(route('home'));
+
+    $response->assertSuccessful();
+    $response->assertSee('Copia URL live');
+    $response->assertSee(route('mux.playback.show', ['playbackId' => 'abc123PLAYBACK']), false);
+});
+
+it('renders a public playback page from the playback id in the url', function () {
+    $response = $this->get(route('mux.playback.show', ['playbackId' => 'abc123PLAYBACK']));
+
+    $response->assertSuccessful();
+    $response->assertSee('abc123PLAYBACK');
+    $response->assertDontSee('Credenziali stream');
+    $response->assertDontSee('Avvia live');
+});
+
 it('creates a mux live stream and stores its credentials', function () {
     config()->set('services.mux.token_id', 'token-id');
     config()->set('services.mux.token_secret', 'token-secret');

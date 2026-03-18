@@ -11,12 +11,15 @@ class MuxController extends Controller
 {
     public function index(): View
     {
-        /** @var array{id?: string, playback_id?: string, status?: string, stream_key?: string, stream_url?: string, created_at?: string}|null $liveStream */
-        $liveStream = session('mux.live_stream');
+        return $this->renderControlPanel();
+    }
 
-        return view('welcome', [
-            'liveStream' => $liveStream,
-        ]);
+    public function showPlayback(string $playbackId): View
+    {
+        return $this->renderControlPanel([
+            'playback_id' => $playbackId,
+            'status' => 'public',
+        ], true);
     }
 
     public function startLive(Request $request): RedirectResponse
@@ -110,5 +113,19 @@ class MuxController extends Controller
 
             return to_route('home')->with('error', 'Non sono riuscito a terminare la diretta su Mux.');
         }
+    }
+
+    /**
+     * @param  array{id?: string, playback_id?: string, status?: string, stream_key?: string, stream_url?: string, created_at?: string}|null  $liveStream
+     */
+    private function renderControlPanel(?array $liveStream = null, bool $isPublicPlaybackPage = false): View
+    {
+        /** @var array{id?: string, playback_id?: string, status?: string, stream_key?: string, stream_url?: string, created_at?: string}|null $sessionLiveStream */
+        $sessionLiveStream = session('mux.live_stream');
+
+        return view('welcome', [
+            'isPublicPlaybackPage' => $isPublicPlaybackPage,
+            'liveStream' => $liveStream ?? $sessionLiveStream,
+        ]);
     }
 }
